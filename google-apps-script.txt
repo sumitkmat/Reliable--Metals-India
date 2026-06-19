@@ -1,0 +1,249 @@
+================================================================================
+ GOOGLE APPS SCRIPT — Enquiry Form to Google Sheets
+ Reliable Metals India (RMI)
+================================================================================
+
+Below is the complete Google Apps Script code and step-by-step deployment
+instructions for receiving enquiry form submissions in a Google Sheet.
+
+
+================================================================================
+ STEP 1: Create a Google Sheet
+================================================================================
+
+1. Go to https://sheets.google.com and create a new spreadsheet.
+2. Rename it to something like "RMI Website Enquiries".
+3. In Row 1, add the following headers (one per cell, A1 through H1):
+
+   A1: Timestamp
+   B1: Name
+   C1: Email
+   D1: Phone
+   E1: Company
+   F1: Product
+   G1: Message
+   H1: Page URL
+
+4. (Optional) Bold Row 1, freeze it, and add a filter.
+
+
+================================================================================
+ STEP 2: Open Apps Script Editor
+================================================================================
+
+1. In your Google Sheet, go to:  Extensions → Apps Script
+2. This opens the Apps Script editor in a new tab.
+3. Delete any default code in the editor (Code.gs file).
+4. Paste the code from STEP 3 below.
+
+
+================================================================================
+ STEP 3: Google Apps Script Code (paste this into Code.gs)
+================================================================================
+
+// ──────────────────────────────────────────────────────
+// RMI Enquiry Form → Google Sheet  (Apps Script)
+// ──────────────────────────────────────────────────────
+
+/**
+ * Handles POST requests from the website enquiry form.
+ * Receives JSON data via fetch() and appends it as a new row
+ * in the active Google Sheet.
+ */
+function doPost(e) {
+  try {
+    // 1. Parse incoming JSON body
+    var data = JSON.parse(e.postData.contents);
+
+    // 2. Get the active spreadsheet and first sheet
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName('Sheet1') || ss.getSheets()[0];
+
+    // 3. Create timestamp
+    var timestamp = new Date().toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    });
+
+    // 4. Append the data as a new row
+    sheet.appendRow([
+      timestamp,                         // A — Timestamp
+      data.name     || '',               // B — Name
+      data.email    || '',               // C — Email
+      data.phone    || '',               // D — Phone
+      data.company  || '',               // E — Company
+      data.product  || '',               // F — Product
+      data.message  || '',               // G — Message
+      data.pageUrl  || data.page_url || '' // H — Page URL
+    ]);
+
+    // 5. (Optional) Send email notification to sales team
+    // Uncomment the lines below if you want email alerts:
+    //
+    // var emailBody = 'New enquiry from ' + (data.name || 'Unknown') + '\n\n'
+    //               + 'Email: ' + (data.email || 'N/A') + '\n'
+    //               + 'Phone: ' + (data.phone || 'N/A') + '\n'
+    //               + 'Company: ' + (data.company || 'N/A') + '\n'
+    //               + 'Product: ' + (data.product || 'N/A') + '\n'
+    //               + 'Message: ' + (data.message || 'N/A') + '\n'
+    //               + 'Page: ' + (data.pageUrl || data.page_url || 'N/A');
+    //
+    // MailApp.sendEmail({
+    //   to: 'info@reliablemetals.net',
+    //   subject: 'New Website Enquiry — ' + (data.name || 'Unknown'),
+    //   body: emailBody
+    // });
+
+    // 6. Return success response
+    return ContentService
+      .createTextOutput(JSON.stringify({
+        status: 'success',
+        message: 'Enquiry saved successfully'
+      }))
+      .setMimeType(ContentService.MimeType.JSON);
+
+  } catch (error) {
+    // Return error response
+    return ContentService
+      .createTextOutput(JSON.stringify({
+        status: 'error',
+        message: error.toString()
+      }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+/**
+ * Handles GET requests (optional — useful for testing).
+ * Visit the deployed URL in a browser to verify it's working.
+ */
+function doGet(e) {
+  return ContentService
+    .createTextOutput(JSON.stringify({
+      status: 'ok',
+      message: 'RMI Enquiry endpoint is live. Send POST requests to submit enquiries.'
+    }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+/**
+ * Handles CORS preflight OPTIONS requests.
+ * Note: Apps Script doesn't natively support OPTIONS, but the
+ * `mode: 'no-cors'` setting in the frontend fetch() call
+ * bypasses this requirement. This function is here for reference.
+ */
+function doOptions(e) {
+  var output = ContentService.createTextOutput('');
+  output.setMimeType(ContentService.MimeType.TEXT);
+  return output;
+}
+
+
+================================================================================
+ STEP 4: Deploy as Web App
+================================================================================
+
+1. In the Apps Script editor, click the "Deploy" button (top right).
+2. Select "New deployment".
+3. Click the gear icon ⚙️ next to "Select type" → choose "Web app".
+4. Fill in the deployment settings:
+   - Description: "RMI Enquiry Form v1"
+   - Execute as: "Me" (your Google account)
+   - Who has access: "Anyone"
+5. Click "Deploy".
+6. If prompted, click "Authorize access" → select your Google account →
+   click "Advanced" → "Go to RMI Enquiry (unsafe)" → "Allow".
+7. You will see a "Web app URL" — copy this URL.
+
+   It will look like:
+   https://script.google.com/macros/s/AKfycbx.../exec
+
+8. Click "Done".
+
+
+================================================================================
+ STEP 5: Configure the Website
+================================================================================
+
+1. Open the file:  js/enquiry.js
+2. Find this line (near the top):
+
+   const GOOGLE_SCRIPT_URL = 'YOUR_GOOGLE_SCRIPT_URL_HERE';
+
+3. Replace 'YOUR_GOOGLE_SCRIPT_URL_HERE' with the URL you copied:
+
+   const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx.../exec';
+
+4. Save the file.
+5. Test by submitting the enquiry form on the Contact page.
+6. Check your Google Sheet — a new row should appear!
+
+
+================================================================================
+ IMPORTANT NOTES
+================================================================================
+
+1. CORS HANDLING:
+   The frontend uses `mode: 'no-cors'` in the fetch() request.
+   This means the browser won't receive the response body, but the
+   request WILL reach Apps Script and the data WILL be saved.
+   The frontend assumes success if no network error occurs.
+
+2. RE-DEPLOYMENT:
+   If you edit the Apps Script code after deployment, you must create
+   a NEW deployment (Deploy → New deployment) for changes to take effect.
+   Alternatively, use "Manage deployments" to update the existing one.
+
+3. QUOTAS:
+   Google Apps Script has daily quotas:
+   - Free account: ~20,000 URL fetch calls/day
+   - Workspace account: ~100,000 URL fetch calls/day
+   This is more than enough for a business enquiry form.
+
+4. EMAIL NOTIFICATIONS (Optional):
+   Uncomment the MailApp.sendEmail() block in the doPost function
+   to receive email notifications for each new enquiry.
+
+5. SECURITY:
+   - The "Anyone" access setting means any website can POST to this URL.
+   - For additional security, you can add a secret token check:
+
+     // In Apps Script:
+     if (data.token !== 'YOUR_SECRET_TOKEN') {
+       throw new Error('Unauthorized');
+     }
+
+     // In enquiry.js, add to the data object:
+     token: 'YOUR_SECRET_TOKEN'
+
+6. TESTING:
+   Visit your deployed URL in a browser (GET request) to verify
+   it returns: {"status":"ok","message":"RMI Enquiry endpoint is live..."}
+
+
+================================================================================
+ TROUBLESHOOTING
+================================================================================
+
+Problem: Form submits but no data appears in the sheet.
+→ Check that you deployed as "Anyone" access.
+→ Check that you pasted the correct URL (ending in /exec, not /dev).
+→ Open Apps Script → Executions (left sidebar) to see error logs.
+
+Problem: "Authorization required" error.
+→ Re-authorize: Run the doPost function manually once from the editor
+   (Run → Run function → doPost) and approve the permissions.
+
+Problem: Form shows "Something went wrong" error.
+→ Check browser console for network errors.
+→ Verify the GOOGLE_SCRIPT_URL is correct and accessible.
+→ Make sure there are no typos in the URL.
+
+Problem: Columns are in wrong order.
+→ Ensure your Sheet headers match the order in the appendRow() call:
+   Timestamp, Name, Email, Phone, Company, Product, Message, Page URL
